@@ -1,0 +1,6 @@
+# Extron Global Configurator project files contain site-specific configuration
+# and are retained locally for analysis rather than committed to Git.
+/Extron Source/
+
+# Local materialised attachments and temporary inspection files.
+/_incoming/
