@@ -28,9 +28,10 @@ constexpr uint32_t REQUIRED_PRESS_MS = 700;
 constexpr uint32_t COMMAND_LOCKOUT_MS = 3000;
 constexpr bool SIMULATION_MODE = true;
 constexpr char CONTROL_AP_SSID[] = "CHDT-Church-AV-Control";
-constexpr char CONTROL_AP_PASSWORD[] = "REPLACE_WITH_DEPLOYMENT_PASSWORD";
+constexpr char CONTROL_AP_PASSWORD[] = "PASSWORD";
 constexpr char DA_IP[] = "10.0.1.25";
 constexpr uint16_t DA_RS232_INSERTION_PORT = 2001; // DA output/serial mapping to be confirmed.
+constexpr uint16_t DA_SIS_PORT = 23;
 constexpr uint8_t DEFAULT_NEC_DEVICE_ID = 1;
 constexpr uint32_t DA_CONNECT_TIMEOUT_MS = 1500;
 }
@@ -53,6 +54,7 @@ uint32_t lastCommandAt = 0;
 bool avPoweredOn = false;
 bool commandBusy = false;
 String lastAction = "Ready";
+String lastNetworkTest = "Not tested";
 
 IPAddress daAddress(10, 0, 1, 25);
 
@@ -172,6 +174,7 @@ void handleStatus() {
   json += ",\"busy\":" + String(commandBusy ? "true" : "false");
   json += ",\"fireInput\":\"unknown\"";
   json += ",\"lastAction\":\"" + jsonEscape(lastAction) + "\"";
+  json += ",\"lastNetworkTest\":\"" + jsonEscape(lastNetworkTest) + "\"";
   json += ",\"apIp\":\"" + WiFi.softAPIP().toString() + "\"";
   json += ",\"ethernetIp\":\"" + Ethernet.localIP().toString() + "\"";
   json += ",\"daIp\":\"" + daAddress.toString() + "\"";
@@ -186,6 +189,21 @@ void handlePower(bool on) {
   json += ",\"poweredOn\":" + String(avPoweredOn ? "true" : "false");
   json += ",\"message\":\"" + jsonEscape(lastAction) + "\"}";
   webServer.send(ok ? 200 : 409, "application/json", json);
+}
+
+void handleDa8Test() {
+  EthernetClient testClient;
+  const bool reachable = testClient.connect(daAddress, Settings::DA_SIS_PORT);
+  if (reachable) {
+    testClient.stop();
+    lastNetworkTest = "DA8 TCP port 23 reachable";
+  } else {
+    lastNetworkTest = "DA8 TCP port 23 unavailable";
+  }
+
+  String json = "{\"reachable\":" + String(reachable ? "true" : "false");
+  json += ",\"message\":\"" + jsonEscape(lastNetworkTest) + "\"}";
+  webServer.send(reachable ? 200 : 503, "application/json", json);
 }
 
 void handleRoot() {
@@ -219,6 +237,7 @@ void startWebApi() {
   webServer.on("/api/status", HTTP_GET, handleStatus);
   webServer.on("/api/power/on", HTTP_POST, []() { handlePower(true); });
   webServer.on("/api/power/off", HTTP_POST, []() { handlePower(false); });
+  webServer.on("/api/test/da8", HTTP_GET, handleDa8Test);
   webServer.onNotFound([]() { webServer.send(404, "application/json", "{\"error\":\"Not found\"}"); });
   webServer.begin();
 }

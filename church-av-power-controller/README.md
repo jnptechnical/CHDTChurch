@@ -68,7 +68,9 @@ signal path, but is separate from the proposed ESP32 power-control function.
 
 ## Current firmware state
 
-`src/church_av_power_controller/church_av_power_controller.ino` is now structured around a wired Ethernet
+`src/main.cpp` is the PlatformIO entry point and includes the Arduino-IDE-compatible
+implementation in `src/church_av_power_controller/church_av_power_controller.ino`,
+which is structured around a wired Ethernet
 connection to the DTP HD DA8 4K 330. It includes:
 
 - Debounced ON and OFF buttons.
@@ -82,6 +84,8 @@ connection to the DTP HD DA8 4K 330. It includes:
 - Planned local Wi-Fi access point: `CHDT-Church-AV-Control`.
 - Local HTTP API: `GET /api/status`, `POST /api/power/on`, and
   `POST /api/power/off`.
+- Non-invasive DA8 network test: `GET /api/test/da8` checks TCP port 23 without
+  sending an AV control command.
 - Serial diagnostics.
 
 The default mode remains **simulation**. This is intentional: the DA8 serial
