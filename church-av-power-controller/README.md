@@ -42,6 +42,28 @@ The firmware uses internal pull-ups, so the buttons are active when pulled to gr
 
 The scaffold also contains a disabled TCP client path. Set `USE_NETWORK` to `true`, then provide the church Wi-Fi credentials, control IP, port, and verified command strings when the network interface has been confirmed.
 
+The installed Extron DTP HD DA8 4K 330 is documented at LAN address
+`10.0.1.25`. Official documentation confirms SIS over TCP port `23` or SSH
+port `22023`, plus TCP ports `2001`–`2004` for RS-232 insertion. This makes the
+DA8 the preferred first network control target for reaching the DTP receiver
+RS-232 ports. Do not place credentials in this repository.
+
+The Extron IPL Pro CR88 is also present at LAN address `10.0.1.27`. It is
+associated with screen/curtain relays and the fire-alarm input path. Its login
+credentials are intentionally excluded from project files.
+
+Two Extron DMP 128C AT units are present at LAN addresses `10.0.1.23` and
+`10.0.1.24`, providing the audio processing/mute functions. Their credentials
+are intentionally excluded from project files.
+
+The remote display/projector endpoints use Extron DTP HDMI 4K 330 Rx
+receivers. These receive the DTP signal from the DA8 and break out HDMI plus
+RS-232 to the NEC displays/projector.
+
+The current video path uses an Extron MPS 602 SA media presentation
+switcher/scaler in place of the failed CrossPoint. It is part of the live AV
+signal path, but is separate from the proposed ESP32 power-control function.
+
 ## Current firmware state
 
 `src/church_av_power_controller.ino` is a safe starter scaffold. It includes:
