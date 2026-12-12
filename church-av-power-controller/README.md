@@ -40,7 +40,9 @@ Before connecting the controller, record:
 
 The firmware uses internal pull-ups, so the buttons are active when pulled to ground. Pins are examples and must be checked against the selected ESP32 board.
 
-The scaffold also contains a disabled TCP client path. Set `USE_NETWORK` to `true`, then provide the church Wi-Fi credentials, control IP, port, and verified command strings when the network interface has been confirmed.
+The firmware uses a W5500 Ethernet module for the Extron network path. The ESP32
+also creates its own local Wi-Fi access point, so a phone can connect directly
+without relying on the church Wi-Fi service.
 
 The installed Extron DTP HD DA8 4K 330 is documented at LAN address
 `10.0.1.25`. Official documentation confirms SIS over TCP port `23` or SSH
@@ -66,29 +68,51 @@ signal path, but is separate from the proposed ESP32 power-control function.
 
 ## Current firmware state
 
-`src/church_av_power_controller.ino` is a safe starter scaffold. It includes:
+`src/church_av_power_controller/church_av_power_controller.ino` is now structured around a wired Ethernet
+connection to the DTP HD DA8 4K 330. It includes:
 
 - Debounced ON and OFF buttons.
 - Long-press protection against accidental activation.
 - A command lockout between requests.
 - Status LEDs.
-- A selectable transport placeholder.
+- W5500 Ethernet transport using DHCP.
+- DA8 RS-232 insertion target at TCP port 2001 (provisional mapping).
+- Four provisional NEC screen commands using device ID `01`.
+- NEC projector ON/OFF framed commands.
+- Planned local Wi-Fi access point: `CHDT-Church-AV-Control`.
+- Local HTTP API: `GET /api/status`, `POST /api/power/on`, and
+  `POST /api/power/off`.
 - Serial diagnostics.
 
-The default transport is **simulation**. This is intentional: the real Extron/display command strings must be verified before enabling live control.
+The default mode remains **simulation**. This is intentional: the DA8 serial
+insertion port/output mapping and the NEC IDs must be verified before enabling
+live control. The firmware currently sends the four screen commands followed
+by the projector command when live mode is enabled.
+
+The ESP32 provides the phone control API over its own Wi-Fi access point. The
+SSID is `CHDT-Church-AV-Control`; the deployment password must be set locally
+and must not be committed to Git. The default access-point address is normally
+`192.168.4.1`. The phone sends commands to the ESP32, while the ESP32 sends the
+Extron traffic over its wired Ethernet connection.
+
+The current firmware still reports simulation results and does not transmit
+live AV commands. The static phone interface in `web/` is the design prototype;
+embedding it in the ESP32 will be the next step once the API has been tested.
 
 ## Commissioning sequence
 
-1. Identify the control interface and obtain the manufacturer protocol documents.
-2. Test the commands manually with a USB/RS-232 adapter or TCP terminal.
-3. Set the command strings and transport in the firmware.
-4. Test with one non-critical display first.
-5. Confirm that OFF cannot be triggered by a stuck or bouncing button.
-6. Label the controller and provide a local fallback for operating the AV system.
+1. Confirm the W5500 module pinout and church LAN/VLAN access.
+2. Confirm the DA8 RS-232 insertion port-to-DTP-output mapping.
+3. Test SIS login and harmless DA8 queries manually.
+4. Test one NEC receiver path with a serial monitor before live power control.
+5. Confirm the NEC device IDs and serial settings.
+6. Enable live mode and test one non-critical display first.
+7. Confirm that OFF cannot be triggered by a stuck or bouncing button.
+8. Label the controller and provide a local fallback for operating the AV system.
 
 ## Future additions
 
-- Ethernet support using an ESP32 Ethernet board, if Wi-Fi is unsuitable.
+- Static-IP configuration after the church network details are confirmed.
 - A small web status page showing command result and last action.
 - Feedback polling from the displays rather than showing only the last requested state.
 - Watchdog and startup-safe behaviour.
