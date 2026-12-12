@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CHDT Church AV Control</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">CHATHAM HISTORIC DOCKYARD</p>
+        <h1>Church AV Control</h1>
+      </div>
+      <span id="connectionBadge" class="badge badge-warn">SIMULATION</span>
+    </header>
+
+    <section class="status-card" aria-labelledby="system-status-heading">
+      <div class="status-heading">
+        <div>
+          <p class="eyebrow">SYSTEM STATUS</p>
+          <h2 id="system-status-heading">AV system <span id="systemState">OFF</span></h2>
+        </div>
+        <span id="stateLight" class="state-light off" aria-label="System off"></span>
+      </div>
+      <p id="lastAction" class="muted">Ready for operation</p>
+      <div class="primary-actions">
+        <button id="onButton" class="action-button on" type="button">TURN AV ON</button>
+        <button id="offButton" class="action-button off" type="button">TURN AV OFF</button>
+      </div>
+    </section>
+
+    <section class="status-grid" aria-label="Equipment status">
+      <article class="equipment-card">
+        <span class="card-label">PROJECTOR</span>
+        <strong id="projectorStatus">Off</strong>
+        <small>NEC NP-PH1400U</small>
+      </article>
+      <article class="equipment-card">
+        <span class="card-label">SCREENS</span>
+        <strong id="screenStatus">Off</strong>
+        <small>4 × NEC MultiSync X552S</small>
+      </article>
+      <article class="equipment-card">
+        <span class="card-label">AUDIO</span>
+        <strong id="audioStatus">Ready</strong>
+        <small>2 × DMP 128C AT</small>
+      </article>
+      <article class="equipment-card safety-card">
+        <span class="card-label">FIRE INPUT</span>
+        <strong id="fireStatus">Normal</strong>
+        <small>Input 1 · monitored</small>
+      </article>
+    </section>
+
+    <section class="details-card" aria-labelledby="connection-heading">
+      <div class="section-title-row">
+        <h2 id="connection-heading">Connection</h2>
+        <span id="networkState" class="inline-state">Not connected</span>
+      </div>
+      <dl class="details-list">
+        <div><dt>Control network</dt><dd>CHDT-Church-AV-Control</dd></div>
+        <div><dt>DA8 controller</dt><dd>10.0.1.25</dd></div>
+        <div><dt>Control path</dt><dd>Ethernet → DTP RS-232 insertion</dd></div>
+      </dl>
+    </section>
+
+    <footer>
+      <span>Local control only</span>
+      <span id="timestamp">—</span>
+    </footer>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
