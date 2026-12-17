@@ -46,7 +46,8 @@ without relying on the church Wi-Fi service.
 
 The installed Extron DTP HD DA8 4K 330 is documented at LAN address
 `10.0.1.25`. Official documentation confirms SIS over TCP port `23` or SSH
-port `22023`, plus TCP ports `2001`–`2004` for RS-232 insertion. This makes the
+port `22023`, plus TCP ports `2001`-`2008` for RS-232 insertion. Output N maps
+to TCP port `2000+N`. This makes the
 DA8 the preferred first network control target for reaching the DTP receiver
 RS-232 ports. Do not place credentials in this repository.
 
@@ -78,9 +79,9 @@ connection to the DTP HD DA8 4K 330. It includes:
 - A command lockout between requests.
 - Status LEDs.
 - W5500 Ethernet transport using DHCP.
-- DA8 RS-232 insertion target at TCP port 2001 (provisional mapping).
-- Four provisional NEC screen commands using device ID `01`.
-- NEC projector ON/OFF framed commands.
+- DA8 RS-232 insertion targets at TCP ports `2001`-`2008`.
+- Confirmed NEC X552S binary power commands for monitor ID `01`.
+- Confirmed NEC NP-PH1400U binary HDMI and ON/OFF commands on output 7 / TCP `2007`.
 - Planned local Wi-Fi access point: `CHDT-Church-AV-Control`.
 - Local HTTP API: `GET /api/status`, `POST /api/power/on`, and
   `POST /api/power/off`.
@@ -88,10 +89,10 @@ connection to the DTP HD DA8 4K 330. It includes:
   sending an AV control command.
 - Serial diagnostics.
 
-The default mode remains **simulation**. This is intentional: the DA8 serial
-insertion port/output mapping and the NEC IDs must be verified before enabling
-live control. The firmware currently sends the four screen commands followed
-by the projector command when live mode is enabled.
+The default mode remains **simulation**. This is intentional: the remaining
+physical endpoint mapping and projector command behaviour still need testing.
+On-site testing has already confirmed the DA8 insertion map and successful
+power ON/OFF control of the stage-right TV on output 6 / TCP port 2006.
 
 The ESP32 provides the phone control API over its own Wi-Fi access point. The
 SSID is `CHDT-Church-AV-Control`; the deployment password must be set locally
@@ -102,6 +103,22 @@ Extron traffic over its wired Ethernet connection.
 The current firmware still reports simulation results and does not transmit
 live AV commands. The static phone interface in `web/` is the design prototype;
 embedding it in the ESP32 will be the next step once the API has been tested.
+
+## Temporary laptop demonstration tool
+
+While the W5500 module is pending, the confirmed commands can be demonstrated
+from a Windows laptop on the church LAN using
+`tools/church-av-control.ps1`. Run it in PowerShell with:
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+.\tools\church-av-control.ps1
+```
+
+The tool controls the currently identified active TV outputs 3, 5, and 6
+(TCP ports `2003`, `2005`, and `2006`) and the projector on output 7 / TCP
+port `2007`. It is a temporary demonstration tool; the ESP32 remains the
+intended permanent controller.
 
 ## Commissioning sequence
 

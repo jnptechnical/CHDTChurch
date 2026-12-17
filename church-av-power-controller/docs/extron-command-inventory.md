@@ -33,31 +33,41 @@ documenting the replacement control system.
 
 ## NEC NP-PH1400U projector
 
-The driver uses STX/ETX framing. STX is `0x02`; ETX is `0x03`.
+On-site testing established the live projector path as DA8 output 7 / TCP
+port `2007`. The projector accepts NEC binary PC-control commands at the
+installed `9600 8-N-1` serial setting. The originally extracted printable
+`PWON`/`PWOFF` strings are not the working live protocol.
 
 | Action | Bytes | Printable description |
 |---|---|---|
-| Power on | `02 50 57 4F 4E 20 20 03` | `STX PWON__ ETX` |
-| Power off | `02 50 57 4F 46 46 20 20 03` | `STX PWOFF__ ETX` |
+| Power on | `02 00 00 00 00 02` | NEC binary command |
+| Power off | `02 01 00 00 00 03` | NEC binary command |
+| Select HDMI | `02 03 00 00 02 01 1A 22` | NEC binary command |
 
-The driver also contains status/query handling and cooling-state handling. The projector must not be hard-powered off during its cooling cycle.
+Power ON, Power OFF, and HDMI selection were tested successfully. The basic
+PC-control set provides acknowledgements but no simple read-only power-state
+query. The projector must not be hard-powered off during its cooling cycle.
 
 ## NEC MultiSync X552S displays
 
-The four X552S instances use NEC's `ka` command family with a device ID:
+The original project extraction showed an ASCII `ka` command family, but live
+testing has established that the installed X552S uses NEC's binary external
+control protocol. Serial settings are `9600 8-N-1`.
 
 | Action | Command |
 |---|---|
-| Power on | `ka {device_id} 01\r` |
-| Power off | `ka {device_id} 00\r` |
-| Power/status query | `ka {device_id} FF\r` |
+| Power on, monitor ID 1 | `01 30 41 30 41 30 43 02 43 32 30 33 44 36 30 30 30 31 03 73 0D` |
+| Power off, monitor ID 1 | `01 30 41 30 41 30 43 02 43 32 30 33 44 36 30 30 30 34 03 76 0D` |
+| Power/status query, monitor ID 1 | `01 30 41 30 41 30 43 02 43 32 30 33 44 36 30 30 30 32 03 70 0D` |
 
-The driver documents the broadcast form:
+The confirmed live endpoint is the stage-right TV:
 
 ```text
-ka 00 01\r    power on all displays
-ka 00 00\r    expected broadcast power off
+DA8 output 6 -> TCP port 2006 -> DTP receiver -> stage-right NEC X552S
 ```
+
+Power OFF and ON were both tested successfully on that endpoint. The old `ka`
+strings remain as historical project-driver findings only.
 
 The individual X552S device IDs are not exposed as readable text by the binary project extraction and must be confirmed from the running controller or the device configuration.
 
@@ -97,7 +107,7 @@ over its LAN interface:
 |---|---|---:|---|
 | Telnet SIS | TCP | 23 | Plain SIS control |
 | SSH SIS | TCP | 22023 | Secure SIS control |
-| RS-232 insertion | TCP | 2001–2004 | Network-delivered serial data |
+| RS-232 insertion | TCP | 2001-2008 | Network-delivered serial data; output N maps to port 2000+N |
 
 The likely replacement-control path is therefore:
 
@@ -121,18 +131,30 @@ The configured distribution driver contains commands for:
 
 The project identifies the named routes `TV DTP`, `Projector DTP`, and `TV DTP - DA8 Output`. The current physical arrangement reportedly bypasses the failed CrossPoint matrix, so these commands should be treated as configuration inventory rather than assumed live operations.
 
-Initial testing should use TCP port 23 with read-only SIS queries. The RS-232
-insertion ports should only be used after confirming which port maps to each
-DTP output and after testing one non-critical display.
+On-site testing confirmed the DA8 login, SIS operation, and Ethernet insertion
+configuration. PCS shows all eight outputs set to Ethernet insertion at 9600
+baud, 8-N-1. The stage-right TV on output 6 was controlled successfully via
+TCP port 2006.
 
 ## IPL Pro CR88
 
-The project contains relay functions including:
+The old project contains relay functions including:
 
 - `Screen Up`
 - `Screen Down`
 - Relay 1 through Relay 8
 - Relay pulse/state/toggle functions
+
+On-site wiring confirms that the projection-screen motor is the only physical
+load currently connected to the CR88. Relays 1 and 2 feed that motor:
+
+```text
+Relay 1 = screen down
+Relay 2 = screen up
+```
+
+The relays close to energise the motor. The two motor relays must never be
+closed together, and the existing manual-short pulse duration should be used.
 
 The CR88 also has the fire-alarm-related input path. Input 1 is understood to be a contact from the fire alarm into the AV system. Its expected purpose is to cause the AV system to become quiet, not to control the fire alarm.
 
@@ -153,7 +175,7 @@ The IPL Pro S1 is reportedly associated with the lighting system. No lighting co
 
 The initial test firmware should therefore target only:
 
-1. NEC projector ON/OFF framed commands.
+1. NEC projector binary ON/OFF commands.
 2. NEC X552S ON/OFF commands, once device IDs are confirmed.
 3. Optional audio mute/unmute only after the fire-alarm event behaviour has been documented and an approved isolated interface is defined.
 

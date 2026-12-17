@@ -32,6 +32,7 @@ h1 { margin-bottom: 0; font-size: clamp(1.65rem, 7vw, 2.25rem); line-height: 1; 
 h2 { margin-bottom: 0; font-size: 1.2rem; }
 .badge, .inline-state { border: 1px solid var(--line); border-radius: 999px; padding: 7px 10px; font-size: .68rem; font-weight: 800; letter-spacing: .08em; white-space: nowrap; }
 .badge-warn { color: var(--amber); border-color: #70552b; background: #2c2414; }
+.badge-live { color: var(--green); border-color: #28633e; background: #12291c; }
 .status-card, .details-card, .equipment-card { border: 1px solid var(--line); border-radius: 18px; background: color-mix(in srgb, var(--surface) 92%, transparent); box-shadow: 0 14px 32px #0004; }
 .status-card { padding: 22px; }
 .status-heading { align-items: flex-start; }

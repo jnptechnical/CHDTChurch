@@ -1,7 +1,4 @@
-const state = {
-  poweredOn: false,
-  busy: false,
-};
+const state = { poweredOn: false, busy: false };
 
 const elements = {
   onButton: document.querySelector('#onButton'),
@@ -14,6 +11,7 @@ const elements = {
   audioStatus: document.querySelector('#audioStatus'),
   networkState: document.querySelector('#networkState'),
   timestamp: document.querySelector('#timestamp'),
+  connectionBadge: document.querySelector('#connectionBadge'),
 };
 
 function updateView() {
@@ -31,28 +29,48 @@ function updateView() {
 
 function setBusy(busy) {
   state.busy = busy;
-  elements.onButton.textContent = busy ? 'WORKING…' : 'TURN AV ON';
-  elements.offButton.textContent = busy ? 'WORKING…' : 'TURN AV OFF';
+  elements.onButton.textContent = busy ? 'WORKING.' : 'TURN AV ON';
+  elements.offButton.textContent = busy ? 'WORKING.' : 'TURN AV OFF';
   updateView();
+}
+
+function refreshStatus() {
+  fetch('/api/status')
+    .then((response) => response.json())
+    .then((result) => {
+      state.poweredOn = result.poweredOn;
+      state.busy = result.busy;
+      elements.lastAction.textContent = result.lastAction;
+      elements.networkState.textContent = result.simulation ? 'Simulation mode' : `Ethernet ${result.ethernetIp}`;
+      elements.connectionBadge.textContent = result.simulation ? 'SIMULATION' : 'LIVE NETWORK';
+      elements.connectionBadge.className = result.simulation ? 'badge badge-warn' : 'badge badge-live';
+      updateView();
+    })
+    .catch(() => { elements.networkState.textContent = 'Controller unavailable'; });
 }
 
 function runCommand(poweredOn) {
   if (state.busy || state.poweredOn === poweredOn) return;
   setBusy(true);
-  elements.lastAction.textContent = poweredOn ? 'Sending power-on sequence…' : 'Sending power-off sequence…';
+  elements.lastAction.textContent = poweredOn ? 'Sending power-on sequence.' : 'Sending power-off sequence.';
 
-  // Simulation delay. This will become a fetch('/api/power/on|off') call on ESP32.
-  window.setTimeout(() => {
-    state.poweredOn = poweredOn;
-    setBusy(false);
-    elements.lastAction.textContent = poweredOn
-      ? 'Projector and four screens requested ON'
-      : 'Projector and four screens requested OFF';
-    elements.timestamp.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  }, 900);
+  fetch(`/api/power/${poweredOn ? 'on' : 'off'}`, { method: 'POST' })
+    .then(async (response) => {
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.message || 'Command rejected');
+      state.poweredOn = result.poweredOn;
+      elements.lastAction.textContent = result.message;
+    })
+    .catch((error) => { elements.lastAction.textContent = error.message || 'Controller unavailable'; })
+    .finally(() => {
+      setBusy(false);
+      elements.timestamp.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      refreshStatus();
+    });
 }
 
 elements.onButton.addEventListener('click', () => runCommand(true));
 elements.offButton.addEventListener('click', () => runCommand(false));
-elements.networkState.textContent = 'Simulation mode';
 updateView();
+refreshStatus();
+window.setInterval(refreshStatus, 3000);

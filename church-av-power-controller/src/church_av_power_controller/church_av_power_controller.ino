@@ -30,7 +30,9 @@ constexpr bool SIMULATION_MODE = true;
 constexpr char CONTROL_AP_SSID[] = "CHDT-Church-AV-Control";
 constexpr char CONTROL_AP_PASSWORD[] = "PASSWORD";
 constexpr char DA_IP[] = "10.0.1.25";
-constexpr uint16_t DA_RS232_INSERTION_PORT = 2001; // DA output/serial mapping to be confirmed.
+constexpr uint16_t DA_PROJECTOR_PORT = 2007;
+constexpr uint16_t DA_SCREEN_PORTS[] = {2003, 2004, 2005, 2006};
+constexpr uint8_t SCREEN_COUNT = sizeof(DA_SCREEN_PORTS) / sizeof(DA_SCREEN_PORTS[0]);
 constexpr uint16_t DA_SIS_PORT = 23;
 constexpr uint8_t DEFAULT_NEC_DEVICE_ID = 1;
 constexpr uint32_t DA_CONNECT_TIMEOUT_MS = 1500;
@@ -58,13 +60,13 @@ String lastNetworkTest = "Not tested";
 
 IPAddress daAddress(10, 0, 1, 25);
 
-// NEC X552S: ka <device ID> <state><CR>. Default ID is provisional.
-const char *necScreenOn = "ka 01 01\r";
-const char *necScreenOff = "ka 01 00\r";
+// NEC X552S binary external-control frames, monitor ID 1.
+const uint8_t necScreenOn[] = {0x01,0x30,0x41,0x30,0x41,0x30,0x43,0x02,0x43,0x32,0x30,0x33,0x44,0x36,0x30,0x30,0x30,0x31,0x03,0x73,0x0D};
+const uint8_t necScreenOff[] = {0x01,0x30,0x41,0x30,0x41,0x30,0x43,0x02,0x43,0x32,0x30,0x33,0x44,0x36,0x30,0x30,0x30,0x34,0x03,0x76,0x0D};
 
-// NEC NP-PH1400U: STX + command + two spaces + ETX.
-const uint8_t projectorOn[] = {0x02, 'P', 'W', 'O', 'N', ' ', ' ', 0x03};
-const uint8_t projectorOff[] = {0x02, 'P', 'W', 'O', 'F', 'F', ' ', ' ', 0x03};
+// NEC NP-PH1400U binary PC-control frames.
+const uint8_t projectorOn[] = {0x02,0x00,0x00,0x00,0x00,0x02};
+const uint8_t projectorOff[] = {0x02,0x01,0x00,0x00,0x00,0x03};
 
 void setIndicators(bool onRequested) {
   digitalWrite(Pins::LED_ON, onRequested ? HIGH : LOW);
@@ -94,7 +96,7 @@ bool buttonPressedFor(Button &button) {
   return false;
 }
 
-bool sendToDa(const uint8_t *command, size_t length, const char *label) {
+bool sendToDa(uint16_t port, const uint8_t *command, size_t length, const char *label) {
   Serial.printf("AV command: %s\\n", label);
 
   if (Settings::SIMULATION_MODE) {
@@ -102,7 +104,7 @@ bool sendToDa(const uint8_t *command, size_t length, const char *label) {
     return true;
   }
 
-  if (!controlClient.connect(daAddress, Settings::DA_RS232_INSERTION_PORT)) {
+  if (!controlClient.connect(daAddress, port)) {
     Serial.println("DA RS-232 insertion connection failed");
     return false;
   }
@@ -114,19 +116,16 @@ bool sendToDa(const uint8_t *command, size_t length, const char *label) {
   return true;
 }
 
-bool sendTextToDa(const char *command, const char *label) {
-  return sendToDa(reinterpret_cast<const uint8_t *>(command), strlen(command), label);
-}
-
 bool setAvPower(bool on) {
-  // The DA8 serial insertion/output mapping must be confirmed before live use.
-  // This deliberately sends no command in simulation mode.
   bool ok = true;
-  for (uint8_t screen = 0; screen < 4; ++screen) {
-    ok &= sendTextToDa(on ? necScreenOn : necScreenOff,
-                       on ? "NEC screen ON" : "NEC screen OFF");
+  for (uint8_t screen = 0; screen < Settings::SCREEN_COUNT; ++screen) {
+    ok &= sendToDa(Settings::DA_SCREEN_PORTS[screen],
+                   on ? necScreenOn : necScreenOff,
+                   on ? sizeof(necScreenOn) : sizeof(necScreenOff),
+                   on ? "NEC screen ON" : "NEC screen OFF");
   }
-  ok &= sendToDa(on ? projectorOn : projectorOff,
+  ok &= sendToDa(Settings::DA_PROJECTOR_PORT,
+                on ? projectorOn : projectorOff,
                 on ? sizeof(projectorOn) : sizeof(projectorOff),
                 on ? "NEC projector ON" : "NEC projector OFF");
   return ok;
@@ -178,7 +177,8 @@ void handleStatus() {
   json += ",\"apIp\":\"" + WiFi.softAPIP().toString() + "\"";
   json += ",\"ethernetIp\":\"" + Ethernet.localIP().toString() + "\"";
   json += ",\"daIp\":\"" + daAddress.toString() + "\"";
-  json += ",\"daPort\":" + String(Settings::DA_RS232_INSERTION_PORT);
+  json += ",\"screenPorts\":\"2003,2004,2005,2006\"";
+  json += ",\"projectorPort\":" + String(Settings::DA_PROJECTOR_PORT);
   json += "}";
   webServer.send(200, "application/json", json);
 }
@@ -262,9 +262,9 @@ void setup() {
   Serial.print("Ethernet IP: ");
   Serial.println(Ethernet.localIP());
   Serial.print("DA target: ");
-  Serial.print(daAddress);
-  Serial.print(":");
-  Serial.println(Settings::DA_RS232_INSERTION_PORT);
+  Serial.println(daAddress);
+  Serial.println("Screen ports: 2003, 2004, 2005, 2006");
+  Serial.println("Projector port: 2007");
   Serial.print("Control AP: ");
   Serial.print(Settings::CONTROL_AP_SSID);
   Serial.print(" / ");
