@@ -14,7 +14,7 @@ $projectorOff = [byte[]](0x02,0x01,0x00,0x00,0x00,0x03)
 
 $form = New-Object System.Windows.Forms.Form
 $form.Text = "CHDT Church AV Control"
-$form.Size = New-Object System.Drawing.Size(560, 520)
+$form.Size = New-Object System.Drawing.Size(560, 590)
 $form.StartPosition = "CenterScreen"
 $form.BackColor = [System.Drawing.Color]::FromArgb(20, 29, 35)
 $form.ForeColor = [System.Drawing.Color]::White
@@ -37,11 +37,20 @@ $log = New-Object System.Windows.Forms.TextBox
 $log.Multiline = $true
 $log.ReadOnly = $true
 $log.ScrollBars = "Vertical"
-$log.Location = New-Object System.Drawing.Point(27, 350)
+$log.Location = New-Object System.Drawing.Point(27, 390)
 $log.Size = New-Object System.Drawing.Size(490, 105)
 $log.BackColor = [System.Drawing.Color]::FromArgb(10, 15, 18)
 $log.ForeColor = [System.Drawing.Color]::LightGreen
 $form.Controls.Add($log)
+
+$controlButtons = @()
+
+$networkStatus = New-Object System.Windows.Forms.Label
+$networkStatus.Text = "Checking network..."
+$networkStatus.Location = New-Object System.Drawing.Point(27, 365)
+$networkStatus.AutoSize = $true
+$networkStatus.ForeColor = [System.Drawing.Color]::Gold
+$form.Controls.Add($networkStatus)
 
 function Add-Log([string]$message) {
     $log.AppendText("$(Get-Date -Format 'HH:mm:ss')  $message`r`n")
@@ -82,9 +91,61 @@ function Add-ActionButton([string]$text, [int]$x, [int]$y, [System.Drawing.Color
     $button.Size = New-Object System.Drawing.Size(230, 52)
     $button.BackColor = $colour
     $button.ForeColor = [System.Drawing.Color]::Black
+    $button.UseVisualStyleBackColor = $false
+    $button.Tag = $colour
     $button.Font = New-Object System.Drawing.Font("Segoe UI", 10, [System.Drawing.FontStyle]::Bold)
     $button.Add_Click($action)
     $form.Controls.Add($button)
+    $script:controlButtons += $button
+}
+
+function Test-AvNetwork {
+    $matchingAdapters = @()
+
+    try {
+        $adapters = Get-NetAdapter -Physical -ErrorAction Stop | Where-Object Status -eq 'Up'
+        foreach ($adapter in $adapters) {
+            $addresses = Get-NetIPAddress -InterfaceIndex $adapter.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue
+            foreach ($address in $addresses) {
+                if ($address.PrefixLength -eq 24 -and $address.IPAddress -match '^10\.0\.1\.') {
+                    $matchingAdapters += "$($adapter.Name) ($($address.IPAddress)/$($address.PrefixLength))"
+                }
+            }
+        }
+    } catch {
+        Add-Log "Unable to enumerate network adapters: $($_.Exception.Message)"
+    }
+
+    $daReachable = $false
+    try {
+        $daReachable = Test-NetConnection $daIp -Port 2006 -InformationLevel Quiet -WarningAction SilentlyContinue
+    } catch { $daReachable = $false }
+
+    $networkReady = ($matchingAdapters.Count -gt 0) -and $daReachable
+    foreach ($button in $controlButtons) {
+        $button.Enabled = $networkReady
+        if ($networkReady) {
+            $button.BackColor = $button.Tag
+            $button.ForeColor = [System.Drawing.Color]::Black
+        } else {
+            $button.BackColor = [System.Drawing.Color]::FromArgb(75, 80, 82)
+            $button.ForeColor = [System.Drawing.Color]::FromArgb(155, 160, 162)
+        }
+    }
+
+    if ($networkReady) {
+        $networkStatus.Text = "NETWORK READY - DA8 $daIp is online"
+        $networkStatus.ForeColor = [System.Drawing.Color]::LightGreen
+        $connection.Text = "DA8: $daIp    |    Ethernet network ready"
+        Add-Log "Network check passed: $($matchingAdapters -join ', ')"
+        Add-Log "DA8 reachable on Ethernet RS-232 port 2006"
+    } else {
+        $networkStatus.Text = "WARNING - controls disabled: connect Ethernet to the 10.0.1.x network"
+        $networkStatus.ForeColor = [System.Drawing.Color]::Gold
+        $connection.Text = "DA8: $daIp    |    Network not ready"
+        if ($matchingAdapters.Count -eq 0) { Add-Log "No active Ethernet adapter found on 10.0.1.0/24" }
+        if (-not $daReachable) { Add-Log "DA8 $daIp is not reachable" }
+    }
 }
 
 $tvLabel = New-Object System.Windows.Forms.Label
@@ -115,6 +176,21 @@ Add-ActionButton "TURN PROJECTOR OFF" 287 235 ([System.Drawing.Color]::FromArgb(
     Send-AvCommand $projectorPort $projectorOff "Projector OFF"
 }
 
+$retryButton = New-Object System.Windows.Forms.Button
+$retryButton.Text = "RETRY NETWORK CHECK"
+$retryButton.Location = New-Object System.Drawing.Point(27, 510)
+$retryButton.Size = New-Object System.Drawing.Size(230, 35)
+$retryButton.Add_Click({ Test-AvNetwork })
+$form.Controls.Add($retryButton)
+
+$settingsButton = New-Object System.Windows.Forms.Button
+$settingsButton.Text = "OPEN NETWORK SETTINGS"
+$settingsButton.Location = New-Object System.Drawing.Point(287, 510)
+$settingsButton.Size = New-Object System.Drawing.Size(230, 35)
+$settingsButton.Add_Click({ Start-Process "ncpa.cpl" })
+$form.Controls.Add($settingsButton)
+
 Add-Log "Ready - control path is DA8 $daIp"
 Add-Log "TV ports: $($tvPorts -join ', ') | Projector: $projectorPort"
+Test-AvNetwork
 [void]$form.ShowDialog()
